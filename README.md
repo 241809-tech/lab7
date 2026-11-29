@@ -64,8 +64,51 @@ npm test
 
 The integration test uses an isolated temporary SQLite file and a real HTTP server. It checks catalog CRUD and validation, signup/login/logout, protected access, saved cart quantities across restart, server-calculated totals, delivery thresholds, order persistence and ownership, and receipt preservation after product deletion. It does not modify your store database.
 
+
+## NestJS request pipeline (Lab 9)
+
+The application now has a NestJS 11 entry point. The original Lab 7 storefront, SQLite schema, API behavior, and frontend are preserved. NestJS is the public HTTP entry point; the existing, tested store service runs behind a loopback-only adapter so the migration does not silently change the existing API contract.
+
+Start the NestJS application with Node.js 24 or later:
+
+```bash
+npm install
+npm start
+```
+
+Open **http://localhost:3000**. For the original server without the NestJS layer, run `npm run start:legacy`.
+
+### Request lifecycle
+
+```text
+HTTP request
+  -> RequestLoggerMiddleware (request ID and duration)
+  -> RequestPolicyGuard (allowed HTTP methods)
+  -> RequestTimingInterceptor (response metadata)
+  -> JsonObjectPipe (JSON body shape)
+  -> ProxyController (forwards the request to the local store API)
+  -> Existing Lab 7 REST handlers and SQLite services
+  -> RequestPipelineExceptionFilter (consistent NestJS errors)
+  -> HTTP response
+```
+
+The NestJS files are in `src/`:
+- `main.ts`: starts NestJS and the private local store adapter.
+- `app.module.ts`: registers the request middleware.
+- `pipeline.ts`: middleware, guard, interceptor, body pipe, and exception filter.
+- `proxy.controller.ts`: forwards the original API and static-site requests without changing their paths or cookies.
+
+### Build and test
+
+```bash
+npm run build
+npm test
+```
+
+GitHub Actions runs the build and existing API integration suite on Node.js 24 for pushes and pull requests.
+
 ## Classroom scope
 
 Passwords are salted and hashed with scrypt. Database queries are parameterized, and database/server source files are not exposed by the static file server. Catalog CRUD is intentionally public for lab endpoint demonstrations; administrator authorization, HTTPS, and rate limiting are needed before public deployment. Checkout saves a classroom order only; it does not process payment or arrange delivery. Use fictional personal details.
 
-The active app uses index.html, cart.html, checkout.html, confirmation.html, and app.js.
+The active frontend uses index.html, cart.html, checkout.html, confirmation.html, and app.js.
